@@ -6,6 +6,8 @@
 
 .star{color:#78857f;padding:4px;flex:none}.star.lit{color:#bd7411}.star.lit svg{fill:#ffd675}.cardtop{gap:8px}.cardtop .mini{margin:0;padding:3px}.nameLink{color:inherit;font-weight:inherit}.nameLink:hover{text-decoration:underline;color:var(--green)}.feedline{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:7px 0}.feedline strong{font-size:14px;min-width:73px}.feedline small{font-size:13px}nav button{padding:10px 9px;gap:9px;font-size:13px}#toast{max-width:92vw;width:max-content}
 @media(max-width:1190px){nav button{padding:9px 6px;font-size:12.5px;gap:6px}}@media(max-width:610px){#crumb{display:none}.tabs{padding-bottom:9px}.feedline small{width:100%}}
+
+.card[data-card]{cursor:pointer}.card[data-card]:hover .nameLink{color:var(--green)}.card .actions small{font-size:11px}
 </style></head>
 <body><aside><div class="brand"><svg width="34" height="36" viewBox="0 0 36 36" fill="#167354"><path d="M18 34Q-1 31 2 12Q19 14 18 34M20 31Q12 6 34 2Q35 22 20 31"/><path d="M12 13Q4 9 8 2Q17 3 12 13" fill="#84af64"/></svg>Workfern</div><nav id="nav"></nav>
 <div class="sidebottom"><button data-act="settings" id="settings"></button><button class="user" data-act="settings"><span class="avatar">WF</span><span>My workspace<small>India · INR</small></span></button></div></aside>
@@ -69,6 +71,23 @@ Toloka|t|e06436|1|Check region|Data tasks|Task-based data classification and hum
 Clickworker|C|dc5735|1,4|Check region|Microtasks|Short tasks can involve categorization, text and data collection.|
 Upwork|up|18834f|6,2,5|Check region|18+|Independent freelance contracts across technical and creative work. Adult eligibility applies.|
 Contra|C|313131|2,5|Check region|Freelance|Independent creative and software projects for professional contractors.|`.split('\n').map(s=>{let [name,mark,color,c,region,type,desc,host]=s.split('|');return {id:'p:'+name,name,mark,color,c:c.split(',').map(Number),region,type,desc,url:host?'https://'+host:''}})
+const infoLinks={
+ Alignerr:['About Alignerr','www.alignerr.com/about'],
+ micro1:['Privacy notice','www.micro1.ai/privacy-policy'],
+ DataAnnotation:['Trust & safety','www.dataannotation.tech/trust-safety'],
+ 'TELUS Digital':['About TELUS','www.telusdigital.com/about'],
+ 'Welo Data':['About Welocalize','www.welocalize.com/about/'],
+ Mindrift:['Privacy notice','mindrift.ai/legal/privacy'],
+ Mercor:['Privacy notice','www.mercor.com/privacy-notice/'],
+ OneForma:['Eligibility terms','www.oneforma.com/terms-and-conditions/'],
+ 'RWS TrainAI':['About RWS','www.rws.com/about/'],
+ Outlier:['Eligibility terms','outlier.ai/legal/terms-of-use'],
+ CrowdGen:['Eligibility terms','help.crowdgen.com/s/terms-of-service'],
+ Toloka:['About Toloka','toloka.ai/about/'],
+ Clickworker:['Privacy policy','www.clickworker.com/privacy-policy/'],
+ Upwork:['Legal terms','www.upwork.com/legal'],
+ Contra:['Eligibility terms','contra.com/policies/terms']
+}
 const picks=[
 ['Agent Developer Intern / Researcher','Save8','India','₹1–2 lakh / month','Remote AI internship. Employer-stated range. Check selection terms and hours.','Wellfound','https://wellfound.com/jobs/5381560-agent-developer-intern-researcher'],
 ['Mobile Engineer · React Native','SuperKalam','Bengaluru, India','₹25K–35K listed','Internship with a Bengaluru location restriction. Confirm pay period and remote eligibility.','Y Combinator','https://www.ycombinator.com/companies/superkalam/jobs/Umo6XZ4-mobile-engineer-react-native-internship'],
@@ -122,10 +141,10 @@ let db=blank,volatile=false
 try{db={...blank,...JSON.parse(localStorage.getItem('workfern-v1')||'{}')}}catch{volatile=true}
 let projectTab='Project listings',period='All dates'
 const projectViews=['Project listings','Contract sites','AI networks']
-const isProject=x=>/contract|freelanc|project|fixed.term|short.term/i.test(x.type)||/contract|freelanc|project.based|fixed.term|short.term/i.test(x.name)
+const isProject=x=>/part[ _-]?time|contract|freelanc|project|fixed.term|short.term/i.test(x.type)||/part[ _-]?time|contract|freelanc|project.based|fixed.term|short.term/i.test(x.name)
 const boards=new Set(['Remote OK','Working Nomads','Jobicy','Himalayas','Remotive','Fiverr','Freelancer','Wellfound'])
 const isBoard=x=>x.url&&(x.custom&&x.project||boards.has(x.name)||isProject(x))
-const isFeed=()=>page==='daily'||page==='projects'&&projectTab==='Project listings'
+const isFeed=()=>!!$('query').value.trim()||page==='daily'||page==='projects'&&projectTab==='Project listings'
 const fav=id=>db.favorites.includes(id)
 function star(x){
  const title=fav(x.id)?'Remove from favorites':'Add to favorites'
@@ -160,16 +179,42 @@ function jobs(){
 const lookup=id=>[...allP(),...jobs(),...db.saved].find(x=>x.id===id)
 const isSaved=id=>db.saved.some(x=>x.id===id)
 const heading=(title,n,extra='')=>'<div class="heading"><h2>'+title+(n===null?'':' <small>'+n+'</small>')+'</h2><div class="row">'+extra+'</div></div>'
+function info(x){
+ const [label,host]=infoLinks[x.name]
+ return '<a class="out" href="https://'+host+'" target="_blank" rel="noopener noreferrer">'+label+icon('out',15)+'</a>'
+}
 function card(x){
  const saved=isSaved(x.id),job=!!x.source
- return '<article class="card"><div class="cardtop"><span class="logo" style="background:#'+(x.color||'2f705f')+'">'+esc(x.mark||x.company?.slice(0,1)||x.name.slice(0,1))+'</span><div class="grow"><h3>'+(x.url?'<a class="nameLink" target="_blank" rel="noopener noreferrer" href="'+esc(x.url)+'">'+esc(x.name)+'</a>':esc(x.name))+'</h3><div class="meta">'+(job?esc(x.company)+' · ':'')+icon('pin',13)+esc(x.region)+'</div></div>'+(job?'':star(x))+(x.url?'<button title="'+(saved?'Remove bookmark':'Save')+'" aria-label="'+(saved?'Remove bookmark':'Save')+' '+esc(x.name)+'" class="mini '+(saved?'saved':'')+'" data-act="save" data-id="'+esc(x.id)+'">'+icon('saved',20)+'</button>':'')+'</div>'+
+ return '<article class="card" data-card="'+esc(x.id)+'"><div class="cardtop"><span class="logo" style="background:#'+(x.color||'2f705f')+'">'+esc(x.mark||x.company?.slice(0,1)||x.name.slice(0,1))+'</span><div class="grow"><h3>'+(x.url?'<a class="nameLink" target="_blank" rel="noopener noreferrer" href="'+esc(x.url)+'">'+esc(x.name)+'</a>':'<a class="nameLink" href="https://'+infoLinks[x.name][1]+'" target="_blank" rel="noopener noreferrer">'+esc(x.name)+'</a>')+'</h3><div class="meta">'+(job?esc(x.company)+' · ':'')+icon('pin',13)+esc(x.region)+'</div></div>'+(job?'':star(x))+(x.url?'<button title="'+(saved?'Remove bookmark':'Save')+'" aria-label="'+(saved?'Remove bookmark':'Save')+' '+esc(x.name)+'" class="mini '+(saved?'saved':'')+'" data-act="save" data-id="'+esc(x.id)+'">'+icon('saved',20)+'</button>':'')+'</div>'+
  (job?'<div class="money">'+esc(x.pay||'Pay undisclosed')+'</div><small>'+(x.curated?'Checked ':'Posted ')+esc(x.published?localDay(x.published):x.date)+((db.feeds[x.source]?.fresh||[]).includes(x.id)?' · New this check':'')+(x.deadline?'<br>Deadline '+esc(x.deadline.replace('T',' '))+' IST':'')+'</small>':'')+
  '<p>'+esc(x.desc)+'</p><div class="tags"><span class="tag">'+esc(x.type)+'</span>'+(x.c||[]).slice(0,2).filter(i=>groups[i]!==x.type).map(i=>'<span class="tag t'+i+'">'+groups[i]+'</span>').join('')+'</div>'+
- (x.url?'<div class="actions">'+btn('detail','Details','',x.id)+link(x)+'</div>':'<small>Reference only · '+(x.type==='18+'?'Adults only':'Eligibility unconfirmed')+'</small>')+'</article>'
+ (x.url?'<div class="actions">'+btn('detail','Details','',x.id)+link(x)+'</div>':'<div class="actions"><small>'+(x.type==='18+'?'Adults only':'Eligibility unconfirmed')+'</small>'+info(x)+'</div>')+'</article>'
 }
 function grid(rows){return '<div class="grid '+(db.list&&page==='discover'?'list':'')+'">'+(rows.length?rows.map(card).join(''):empty('No matching results','Try another keyword or clear your filters.','reset','Clear filters'))+'</div>'}
 function empty(t,p,a,b){return '<div class="box empty"><h3>'+t+'</h3><p>'+p+'</p>'+btn(a,b,'primary')+'</div>'}
-function match(x){const s=$('query').value.trim().toLowerCase();return !s||[x.name,x.company,x.desc,x.region,x.source,x.type,x.note,x.text,x.stage,...(x.c||[]).map(i=>groups[i])].join(' ').toLowerCase().includes(s)}
+const compact=v=>String(v).toLowerCase().replace(/[^a-z0-9]/g,'')
+function match(x){
+ const raw=$('query').value.trim().toLowerCase()
+ if(!raw)return true
+ const aliases={'Alignerr':'aligner alligner','micro1':'micro one','DataAnnotation':'data anotations dataannotationtech','Welo Data':'welocalize','CrowdGen':'appen'}
+ const tags=[x.name,x.company,x.desc,x.region,x.source,x.type,x.note,x.text,x.stage,aliases[x.name],...(x.c||[]).map(i=>groups[i])]
+ if(!x.url&&x.c)tags.push('contract project based AI network')
+ if(x.url&&!x.source&&isBoard(x))tags.push('freelance contract projects')
+ if(x.source)tags.push('remote')
+ const line=tags.join(' ').toLowerCase(), flat=compact(line)
+ return !!compact(raw)&&flat.includes(compact(raw))||raw.split(/ +/).every(t=>line.includes(t)||!!compact(t)&&flat.includes(compact(t)))
+}
+function searchAll(head,body){
+ const term=compact($('query').value)
+ const platforms=allP().filter(match).sort((a,b)=>Number(compact(b.name).startsWith(term))-Number(compact(a.name).startsWith(term)))
+ const roles=jobs().filter(match).sort((a,b)=>Number(isProject(b))-Number(isProject(a)))
+ const count=roles.length+platforms.length
+ head.innerHTML=heading('Search results',count,btn('clear','Clear search'))
+ const block=(title,items)=>items.length?heading(title,items.length)+grid(items):''
+ const sites=block('Platforms & networks',platforms),openings=block('Job listings',roles)
+ body.innerHTML=(platforms.some(x=>!x.url)?'<div class="notice">For networks with restricted or unconfirmed eligibility, the card opens official company information or policies only.</div>':'')+
+ (count?(/contract|parttime|freelance|project/.test(term)?openings+sites:sites+openings):empty('No matches','Try a shorter platform name or a skill.','clear','Clear search'))
+}
 function nav(){
  $('nav').innerHTML=Object.entries(names).map(([k,v])=>(k==='discover'?'<div class="label">Explore</div>':k==='favorites'?'<div class="label">Workspace</div>':k==='ref'?'<div class="label">Resources</div>':'')+btn(k,icon(k)+v+(k==='saved'?'<span>'+db.saved.length+'</span>':k==='favorites'?'<span>'+db.favorites.length+'</span>':''),page===k?'on':'')).join('')
  $('crumb').textContent=names[page];$('bell').className=due().length?'dot':''
@@ -182,14 +227,14 @@ function render(){
  let rows=[],actions=sel('Region',['Anywhere','India','Worldwide'],region)
  const geo=x=>region==='Anywhere'||(region==='India'?/india|bengaluru/i.test(x.region):/worldwide|global|anywhere/i.test(x.region))
  const tabs='<div class="tabs">'+groups.map((x,i)=>btn('group',x,'pill '+(group===i?'on':''),i)).join('')+'</div>'
- if(page==='discover'||page==='ref'){
+ if($('query').value.trim()&&!['notes','tracker','earn'].includes(page)){searchAll(head,body)}else if(page==='discover'||page==='ref'){
  const ref=page==='ref'
  rows=allP().filter(x=>!!x.url!==ref&&match(x)&&geo(x)&&(!group||x.c.includes(group)))
  if(sort==='A–Z')rows.sort((a,b)=>a.name.localeCompare(b.name))
  head.innerHTML=heading(ref?'Eligibility guide':'Platform directory',rows.length,actions+sel('Sort',['Featured','A–Z'],sort)+(ref?'':btn('layout',icon(db.list?'discover':'list',17),'soft')))+tabs
  if($('Sort')?.nextElementSibling)$('Sort').nextElementSibling.setAttribute('aria-label','Switch view')
  let n=catalog.filter(x=>!x.url&&match(x)&&(!group||x.c.includes(group))).length
- body.innerHTML=(!ref&&group===1&&n?'<div class="notice row"><span class="grow">Looking for Alignerr, micro1 or DataAnnotation?</span>'+btn('ref','Compare networks →')+'</div>':'')+(ref?'<div class="notice">These contractor platforms require adult eligibility or have unconfirmed age rules. They are listed for comparison only. India indicates regional listings, not personal eligibility.</div>':'')+(rows.length?grid(rows):'')+(!ref&&n?'<div class="box row"><div class="grow"><b>'+n+' more networks in the eligibility guide</b><p>Compare AI and contract platforms with participation restrictions.</p></div>'+btn('ref','View guide →')+'</div>':'')+(!rows.length?empty('No platforms here','Try a broader filter.','reset','Clear filters'):'')
+ body.innerHTML=(!ref&&group===1&&n?'<div class="notice row"><span class="grow">Looking for Alignerr, micro1 or DataAnnotation?</span>'+btn('ref','Compare networks →')+'</div>':'')+(ref?'<div class="notice">These platforms have adult or unconfirmed age requirements. Click a card for official information or policies. India indicates regional listings, not personal eligibility.</div>':'')+(rows.length?grid(rows):'')+(!ref&&n?'<div class="box row"><div class="grow"><b>'+n+' more networks in the eligibility guide</b><p>Compare AI and contract platforms with participation restrictions.</p></div>'+btn('ref','View guide →')+'</div>':'')+(!rows.length?empty('No platforms here','Try a broader filter.','reset','Clear filters'):'')
  }else if(page==='favorites'){
  rows=db.favorites.map(id=>allP().find(x=>x.id===id)).filter(x=>x&&match(x))
  head.innerHTML=heading('Favorite websites',rows.length)
@@ -201,10 +246,10 @@ function render(){
  const guide=projectTab==='AI networks'
  rows=allP().filter(x=>match(x)&&geo(x)&&(guide?!x.url&&x.c.includes(1):isBoard(x)))
  head.innerHTML=heading('Projects & contracts',rows.length,actions)+bar
- body.innerHTML='<div class="notice">'+(guide?'AI project networks for comparison. These profiles are informational because eligibility is restricted or unconfirmed.':'Open a site to check its latest briefs. Star your preferred platforms. Guardian policy links are marked separately.')+'</div>'+grid(rows)
+ body.innerHTML='<div class="notice">'+(guide?'Click a network for official company information or policies. These are not application links.':'Open a site to check its latest briefs. Star your preferred platforms. Guardian policy links are marked separately.')+'</div>'+grid(rows)
  }else{
- rows=jobs().filter(x=>(!projects||isProject(x))&&inPeriod(x)&&match(x)&&geo(x)&&(!paid||x.pay)&&(kind==='All types'||x.type.toLowerCase().includes(kind.toLowerCase())))
- head.innerHTML=heading(projects?'Projects & contracts':'Daily picks',rows.length,btn('refresh',icon('refresh')+(loading?'Checking…':'Refresh')))+bar+'<div class="row">'+actions+sel('Period',['All dates','Today (IST)','Last 7 days','New this check'],period)+sel('Type',projects?['All types','Contract','Project','Freelance']:['All types','Contract','Part time','Intern','Freelance'])+btn('paid','Pay listed','pill '+(paid?'on':''))+'</div>'
+ rows=jobs().filter(x=>(!projects||isProject(x))&&inPeriod(x)&&match(x)&&geo(x)&&(!paid||x.pay)&&(kind==='All types'||compact(x.type+' '+x.name).includes(compact(kind))))
+ head.innerHTML=heading(projects?'Projects & contracts':'Daily picks',rows.length,btn('refresh',icon('refresh')+(loading?'Checking…':'Refresh')))+bar+'<div class="row">'+actions+sel('Period',['All dates','Today (IST)','Last 7 days','New this check'],period)+sel('Type',projects?['All types','Contract','Part time','Project','Freelance']:['All types','Contract','Part time','Intern','Freelance'])+btn('paid','Pay listed','pill '+(paid?'on':''))+'</div>'
  const state=Object.keys(feeds).map(k=>{
  const f=db.feeds[k],status=f?.error?'Unavailable':f?.at?'Updated':'Waiting'
  return '<div class="feedline"><strong>'+k+'</strong><span class="tag '+(f?.error?'t3':'')+'">'+status+'</span><small>'+(f?.at?'Last success '+stamp(f.at)+' IST · '+f.rows.length+' listings'+(f.error?' cached':' · '+(f.fresh||[]).length+' new'):'No live results yet')+'</small></div>'
@@ -228,7 +273,7 @@ function render(){
  if(volatile)body.insertAdjacentHTML('afterbegin','<p class="notice">Local storage unavailable. Export your work before closing.</p>')
 }
 function reset(){period='All dates';projectTab='Project listings';group=0;region='Anywhere';sort='Featured';stage='All stages';paid=false;kind='All types';$('query').value=''}
-function go(key){const s=$('query').value;reset();if(key==='ref'&&page==='discover')$('query').value=s;page=key;render();window.scrollTo(0,0);if(isFeed())refresh()}
+function go(key){reset();page=key;render();window.scrollTo(0,0);if(isFeed())refresh()}
 function modal(title,html){$('title').textContent=title;$('panel').innerHTML=html;$('modal').showModal();$('modal').scrollTop=0}
 function closeModal(){$('modal').close()}
 function details(x){
@@ -261,9 +306,15 @@ function exportData(){
  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify({...db,feeds:undefined},null,2)],{type:'application/json'}));a.download='Workfern-'+today()+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000)
 }
 document.addEventListener('click',e=>{
- const b=e.target.closest('[data-act]');if(!b)return
+ const b=e.target.closest('[data-act]')
+ if(!b){
+  const article=e.target.closest('[data-card]')
+  if(article&&!e.target.closest('button,a')&&!window.getSelection()?.toString())article.querySelector('a.nameLink')?.click()
+  return
+ }
  const {act:a,id}=b.dataset
  if(Object.hasOwn(names,a)){closeModal();go(a);return}
+ if(a==='clear'){$('query').value='';render();return}
  if(a==='close')return closeModal()
  if(a==='detail')return details(lookup(id))
  if(a==='add')return form('custom')
@@ -301,7 +352,7 @@ async function refresh(force=false){
  await Promise.all(keys.map(async k=>{
  const meta={tried:Date.now(),day:today()}
  try{
- const r=await fetch(true?feeds[k]:'/feed/'+k,{signal:AbortSignal.timeout(14000),cache:'no-store',credentials:'omit',referrerPolicy:'no-referrer'})
+ const r=await fetch(feeds[k],{signal:AbortSignal.timeout(14000),cache:'no-store',credentials:'omit',referrerPolicy:'no-referrer'})
  if(!r.ok)throw Error()
  const data=await r.json(),rows=normalize(k,data),prev=db.feeds[k]
  const known=new Set(prev?.rows?.map(x=>x.id)||[])
