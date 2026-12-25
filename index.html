@@ -8,6 +8,7 @@
 @media(max-width:1190px){nav button{padding:9px 6px;font-size:12.5px;gap:6px}}@media(max-width:610px){#crumb{display:none}.tabs{padding-bottom:9px}.feedline small{width:100%}}
 
 .card[data-card]{cursor:pointer}.card[data-card]:hover .nameLink{color:var(--green)}.card .actions small{font-size:11px}
+.story{gap:10px}.story small{font-weight:600;letter-spacing:.35px}.story h3{font-size:20px;line-height:1.24;letter-spacing:-.6px}.story h3 a{color:#19392e}.story h3 a:hover{text-decoration:underline}.story b{color:#517568;font-weight:600;font-size:13px}.story>p{margin:0 0 6px;font-size:14px}.story .actions{margin-top:auto}.story .row button{font-size:12px;padding:5px}.story details{padding:10px 13px;background:#f3f7f3;border-radius:10px;margin-bottom:6px}.story summary{font-size:13px;font-weight:600;cursor:pointer;color:var(--green)}.story details p{padding-top:6px}.readingintro{margin-bottom:18px}.story.lead{background:linear-gradient(110deg,#173d34,#215741);color:white;padding:24px 30px;margin-bottom:20px;gap:7px}.lead h3{font-size:clamp(23px,2.5vw,34px)}.lead h3 a,.lead .actions a,.lead button{color:white}.lead b,.lead small{color:#c6e7d5}.lead>p{font-size:15px;max-width:780px;color:#edf6f0}.lead button:hover{background:#326952}.lead .actions{border:0;padding-top:5px}.lead details{background:#ffffff10}.lead details p,.lead summary{color:#e6f6c3}.lead small{font-size:0}.lead small:after{content:"TODAY'S READING";font-size:11px;letter-spacing:1.7px}.story .saved svg{fill:#b4e4b1}
 </style></head>
 <body><aside><div class="brand"><svg width="34" height="36" viewBox="0 0 36 36" fill="#167354"><path d="M18 34Q-1 31 2 12Q19 14 18 34M20 31Q12 6 34 2Q35 22 20 31"/><path d="M12 13Q4 9 8 2Q17 3 12 13" fill="#84af64"/></svg>Workfern</div><nav id="nav"></nav>
 <div class="sidebottom"><button data-act="settings" id="settings"></button><button class="user" data-act="settings"><span class="avatar">WF</span><span>My workspace<small>India · INR</small></span></button></div></aside>
@@ -127,16 +128,93 @@ function normalize(source,data){
  })
 }
 
+const reading=[
+ ['Naval Ravikant','Productize Yourself','Freelancing','nav.al/productize-yourself','Turn a skill you use repeatedly into an offer with a clear outcome. A repeatable process makes the work easier to explain and deliver.','Write a one-line offer for a specific customer. For example, “I turn slow product pages into faster mobile experiences.”'],
+ ['Paul Graham',"Do Things that Don’t Scale",'Clients','www.paulgraham.com/ds.html','Early customers often come from individual conversations. Doing the work manually first can show you which parts are worth automating.','Ask one person to walk you through a frustrating task. Write down where they lose time.'],
+ ['Patrick McKenzie','Salary Negotiation: Make More Money, Be More Valued','Pricing','www.kalzumeus.com/2012/01/23/salary-negotiation/','Preparation matters before you discuss compensation. Know what the other side needs and consider the whole offer.','Before a conversation, list your preferred hours, scope, compensation and the tradeoffs you could accept.'],
+ ['Derek Sivers','Obvious to you. Amazing to others.','Skills','sive.rs/obvious','A technique that feels ordinary to you can solve a real problem for somebody else. Sharing it can make your expertise visible.','Publish a short explanation of one bug you fixed and how you verified the fix.'],
+ ['Paul Graham','How to Get Startup Ideas','Products','www.paulgraham.com/startupideas.html','Look for a recurring problem in a setting you understand. A small group with a pressing need can be a better starting point than broad, casual interest.','List three recurring problems in your college or team. Which one already has a messy workaround?'],
+ ['Patrick McKenzie','Don’t Call Yourself A Programmer, And Other Career Advice','Freelancing','www.kalzumeus.com/2011/10/28/dont-call-yourself-a-programmer/','Clients need to understand the outcome of your work. Explain how your technical decisions solve a business problem.','Rewrite a portfolio bullet to name the person helped, the change you made and an outcome you can demonstrate.'],
+ ['James Clear','Forget About Setting Goals. Focus on This Instead.','Skills','jamesclear.com/goals-systems','A repeatable routine gives you something to improve even when results take time. Track actions you control.','Schedule two focused sessions this week to improve one project and document it.'],
+ ['Naval Ravikant','Arm Yourself With Specific Knowledge','Skills','nav.al/specific-knowledge','Combining deep interests with practical experience can produce expertise that is hard to replace.','Combine two skills such as electronics and web development in one small portfolio demo.'],
+ ['Paul Graham','How to Make Wealth','Products','www.paulgraham.com/wealth.html','Creating something people actually want is central to the essay. A useful measure of value is the improvement someone experiences.','Estimate the time a tool saves per use, then check that estimate with a real user.'],
+ ['Ben Kuhn','Why and how to write things on the Internet','Clients','www.benkuhn.net/writing/','Clear public writing can connect you with people interested in the same problems. A practical technical article can also serve as a work sample.','Write a short case study with a screenshot, a design decision and a lesson.'],
+ ['Joel Spolsky','Things You Should Never Do, Part I','Pricing','www.joelonsoftware.com/2000/04/06/things-you-should-never-do-part-i/','A complete rewrite can discard years of fixes. When estimating a project, account for the behavior that the existing system already handles.','Before quoting a rebuild, list the features you must preserve and estimate a smaller repair separately.'],
+ ['The Economic Times · featuring Nithin Kamath','What Comes Before Entrepreneurship?','Products','zerodha.com/z-connect/general/what-comes-before-entrepreneurship','The founders interviewed describe how firsthand experience can reveal gaps that outsiders overlook.','Choose an industry you know and compare what managers ask for with what everyday users struggle with.']
+].map(([author,title,topic,url,summary,exercise])=>({author,title,topic,url:'https://'+url,summary,exercise}))
+const sources={
+ 'DEV Community':'https://dev.to/api/articles?tag=freelance&per_page=35',
+ 'Hacker News':'https://hn.algolia.com/api/v1/search_by_date?query=freelancing&tags=story&hitsPerPage=35'
+}
+let shelf='Featured',topic='All topics',updating=false
+const readingTabs=['Featured','Latest','Read later']
+function digest(source,payload){
+ const dev=source==='DEV Community',rows=dev?payload:payload.hits
+ if(!Array.isArray(rows))throw Error('Feed unavailable')
+ return rows.flatMap(r=>{
+  const title=String(r?.title||'').trim(),date=Date.parse(dev?r?.published_at:r?.created_at)
+  if(!title||title.length>200||!Number.isFinite(date)||date>Date.now()+86400000||date<Date.now()-180*86400000)return []
+  if(/casino|gambl|betting|crypto|poker|lottery|18\+|onlyfans|adult content|trading|forex|vaping|tobacco|alcohol|guaranteed income|outlier|upwork|alignerr|micro1|dataannotation|crowdgen/i.test(title))return []
+  let url
+  if(dev){
+   try{const u=new URL(r.url);if(u.origin!=='https://dev.to'||u.username||u.password)return [];url=u.href}catch{return []}
+  }else{
+   if(!/^\d+$/.test(r.objectID))return []
+   url='https://news.ycombinator.com/item?id='+r.objectID
+  }
+  const author=String(dev?r.user?.name||r.user?.username||source:r.author||source).slice(0,85)
+  return [{title,date,url,author,source,topic:dev?'Article':'Discussion'}]
+ })
+}
+function freshReads(){
+ return [...new Map(Object.values(db.news).flatMap(x=>x.items||[]).filter(x=>Date.now()-x.date<180*86400000).sort((a,b)=>b.date-a.date).map(x=>[x.url,x])).values()]
+}
+const readingPool=()=>[...new Map([...reading,...freshReads(),...db.later].map(x=>[x.url,x])).values()]
+const articleMatch=x=>match({name:x.title,company:x.author,type:x.topic,desc:x.summary,source:x.source})
+function articleCard(x,lead=false){
+ const pinned=db.later.some(y=>y.url===x.url)
+ return '<article class="card story '+(lead?'lead':'')+'"><div class="row"><span class="tag">'+esc(x.topic)+'</span><span class="grow"></span>'+btn('pinStory',icon('saved',16)+(pinned?'Saved':'Read later'),pinned?'saved':'',x.url)+'</div><small>'+esc(x.source?x.source+' · '+localDay(x.date):'Selected reading')+'</small><h3><a href="'+esc(x.url)+'" target="_blank" rel="noopener noreferrer">'+esc(x.title)+'</a></h3><b>'+esc(x.author)+'</b>'+(x.summary?'<p>'+esc(x.summary)+'</p><details '+(lead?'open':'')+'><summary>Try this</summary><p>'+esc(x.exercise)+'</p></details>':'')+'<div class="actions"><a class="out" target="_blank" rel="noopener noreferrer" href="'+esc(x.url)+'">'+(x.topic==='Discussion'?'Read discussion':'Read original')+icon('out',16)+'</a></div></article>'
+}
+function renderNews(head,body){
+ const latest=freshReads(),featured=shelf==='Featured'
+ let list=(featured?reading:shelf==='Latest'?latest:db.later).filter(articleMatch)
+ if(featured&&topic!=='All topics')list=list.filter(x=>x.topic===topic)
+ head.innerHTML=heading('News & insights',list.length,shelf==='Latest'?btn('refreshNews',icon('refresh')+(updating?'Checking…':'Refresh')):featured?sel('Topic',['All topics','Freelancing','Clients','Pricing','Products','Skills'],topic):'')+
+ '<div class="tabs">'+readingTabs.map(t=>btn('shelf',t+(t==='Read later'?' ('+db.later.length+')':''),'pill '+(shelf===t?'on':''),t)).join('')+'</div>'
+ const status=Object.keys(sources).map(k=>{const f=db.news[k];return '<div class="feedline"><b>'+k+'</b><small>'+ (f?.error?'Unavailable · ':'')+(f?.at?'Last update '+stamp(f.at)+' IST':updating?'Checking…':'No updates yet')+'</small></div>'}).join('')
+ const intro=shelf==='Latest'?'<div class="box">'+status+'<p>Recent freelance articles and discussions, newest first. Community posts are unverified. Check claims before acting.</p></div>':featured?'<p class="readingintro">Ideas for finding clients, pricing your work and building useful products. Each reading has a Workfern takeaway and a practical exercise.</p>':''
+ const lead=featured&&topic==='All topics'&&!$('query').value&&list.length?list.splice(Math.floor(Date.parse(today())/86400000)%list.length,1)[0]:null
+ body.innerHTML=intro+(lead?articleCard(lead,true):'')+(list.length?'<div class="grid">'+list.map(x=>articleCard(x)).join('')+'</div>':empty(shelf==='Read later'?'No matching saved reads':'No matching articles','Explore the selected readings or clear your search.','showFeatured','Browse featured'))
+}
+async function checkNews(force=false){
+ if(updating)return
+ const keys=Object.keys(sources).filter(k=>{const f=db.news[k];return !f||Date.now()-f.tried>=(force||f.error?900000:3600000)})
+ if(!keys.length){if(force)toast('Checked recently. Try again in 15 minutes.');return}
+ updating=true
+ if(page==='news'&&shelf==='Latest')render()
+ await Promise.all(keys.map(async k=>{
+  const tried=Date.now()
+  try{
+   const r=await fetch(sources[k],{credentials:'omit',referrerPolicy:'no-referrer',signal:AbortSignal.timeout(12000)})
+   if(!r.ok)throw Error()
+   db.news[k]={items:digest(k,await r.json()),tried,at:Date.now()}
+  }catch{db.news[k]={...db.news[k],tried,error:true}}
+ }))
+ updating=false;persist()
+ if(page==='news'||$('query').value)render()
+}
+
 const $=k=>document.getElementById(k),esc=v=>String(v??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
 const paths={discover:'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z',daily:'M4 5h14v15H5a2 2 0 0 1-2-2V5zM18 9h3v9a2 2 0 0 1-2 2h-2M7 9h7M7 13h7M7 16h4',saved:'M6 3h12v18l-6-4-6 4z',tracker:'M8 5H4v16h16V5h-4M8 3h8v4H8zM8 13l3 3 5-5',earn:'M21 8H5a2 2 0 0 1 0-4h13v4M3 6v12q0 2 2 2h16V8M21 12h-6v4h6',notes:'M5 3h14v12l-6 6H5zM13 21v-6h6M9 8h6M9 12h3',settings:'M3 7h4m4 0h10M3 17h10m4 0h4M7 5h4v4H7zM13 15h4v4h-4z',bell:'M4 17h16l-2-4V9a6 6 0 1 0-12 0v4zM10 20q2 3 4 0',search:'M18 10a7.5 7.5 0 1 1-15 0a7.5 7.5 0 1 1 15 0M16 16l5 5',add:'M12 5v14M5 12h14',out:'M6 18L18 6M7 6h11v11',pin:'M19 10q0 5-7 12Q5 15 5 10a7 7 0 1 1 14 0M14 10a2 2 0 1 1-4 0a2 2 0 1 1 4 0',list:'M3 5h18M3 12h18M3 19h18',refresh:'M20 10a8 8 0 1 0-1 7M20 4v6h-6',ref:'M12 2l9 4v6q-1 6-9 10-8-4-9-10V6zM12 7v5m0 4v.1'}
 function icon(k,n=18){return '<svg aria-hidden="true" width="'+n+'" height="'+n+'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="'+paths[k]+'"/></svg>'}
 paths.projects='M3 7h18v13H3zM8 7V4h8v3M3 11q9 5 18 0M12 12v4'
 paths.favorites='M12 2l3 6.5 7 1-5 5 1 7-6-3.5-6 3.5 1-7-5-5 7-1z'
-const names={discover:'Discover',projects:'Projects & contracts',daily:'Daily picks',favorites:'Favorites',saved:'Saved',tracker:'Applications',earn:'Earnings',notes:'Notes',ref:'Eligibility guide'}
+paths.news='M12 6Q6 2 2 5v15q5-3 10 0 5-3 10 0V5q-4-3-10 1v14'
+const names={discover:'Discover',projects:'Projects & contracts',daily:'Daily picks',news:'News & insights',favorites:'Favorites',saved:'Saved',tracker:'Applications',earn:'Earnings',notes:'Notes',ref:'Eligibility guide'}
 const stages=['Interested','Applied','Assessment','Interview','Offer','Working','Completed','Closed']
 const today=()=>new Date(Date.now()+19800000).toISOString().slice(0,10)
 const money=n=>'₹'+Number(n).toLocaleString('en-IN',{maximumFractionDigits:2})
-const blank={favorites:[],saved:[],records:[],notes:[],custom:[],feeds:{},list:false}
+const blank={news:{},later:[],favorites:[],saved:[],records:[],notes:[],custom:[],feeds:{},list:false}
 let db=blank,volatile=false
 try{db={...blank,...JSON.parse(localStorage.getItem('workfern-v1')||'{}')}}catch{volatile=true}
 let projectTab='Project listings',period='All dates'
@@ -208,18 +286,19 @@ function searchAll(head,body){
  const term=compact($('query').value)
  const platforms=allP().filter(match).sort((a,b)=>Number(compact(b.name).startsWith(term))-Number(compact(a.name).startsWith(term)))
  const roles=jobs().filter(match).sort((a,b)=>Number(isProject(b))-Number(isProject(a)))
- const count=roles.length+platforms.length
+ const articles=readingPool().filter(articleMatch)
+ const count=roles.length+platforms.length+articles.length
  head.innerHTML=heading('Search results',count,btn('clear','Clear search'))
  const block=(title,items)=>items.length?heading(title,items.length)+grid(items):''
  const sites=block('Platforms & networks',platforms),openings=block('Job listings',roles)
  body.innerHTML=(platforms.some(x=>!x.url)?'<div class="notice">For networks with restricted or unconfirmed eligibility, the card opens official company information or policies only.</div>':'')+
- (count?(/contract|parttime|freelance|project/.test(term)?openings+sites:sites+openings):empty('No matches','Try a shorter platform name or a skill.','clear','Clear search'))
+ (count?(/contract|parttime|freelance|project/.test(term)?openings+sites:sites+openings)+(articles.length?heading('News & insights',articles.length)+'<div class="grid">'+articles.map(x=>articleCard(x)).join('')+'</div>':''):empty('No matches','Try a shorter platform name or a skill.','clear','Clear search'))
 }
 function nav(){
  $('nav').innerHTML=Object.entries(names).map(([k,v])=>(k==='discover'?'<div class="label">Explore</div>':k==='favorites'?'<div class="label">Workspace</div>':k==='ref'?'<div class="label">Resources</div>':'')+btn(k,icon(k)+v+(k==='saved'?'<span>'+db.saved.length+'</span>':k==='favorites'?'<span>'+db.favorites.length+'</span>':''),page===k?'on':'')).join('')
  $('crumb').textContent=names[page];$('bell').className=due().length?'dot':''
  $('hero').hidden=page!=='discover'||!!$('query').value
- $('query').placeholder=['tracker','earn','notes'].includes(page)?'Search your workspace…':'Search platforms, roles, skills…'
+ $('query').placeholder=page==='news'?'Search by author or topic…':['tracker','earn','notes'].includes(page)?'Search your workspace…':'Search platforms, roles, skills…'
 }
 function render(){
  nav()
@@ -227,7 +306,8 @@ function render(){
  let rows=[],actions=sel('Region',['Anywhere','India','Worldwide'],region)
  const geo=x=>region==='Anywhere'||(region==='India'?/india|bengaluru/i.test(x.region):/worldwide|global|anywhere/i.test(x.region))
  const tabs='<div class="tabs">'+groups.map((x,i)=>btn('group',x,'pill '+(group===i?'on':''),i)).join('')+'</div>'
- if($('query').value.trim()&&!['notes','tracker','earn'].includes(page)){searchAll(head,body)}else if(page==='discover'||page==='ref'){
+ if(page==='news')renderNews(head,body)
+ else if($('query').value.trim()&&!['notes','tracker','earn'].includes(page)){searchAll(head,body)}else if(page==='discover'||page==='ref'){
  const ref=page==='ref'
  rows=allP().filter(x=>!!x.url!==ref&&match(x)&&geo(x)&&(!group||x.c.includes(group)))
  if(sort==='A–Z')rows.sort((a,b)=>a.name.localeCompare(b.name))
@@ -273,7 +353,7 @@ function render(){
  if(volatile)body.insertAdjacentHTML('afterbegin','<p class="notice">Local storage unavailable. Export your work before closing.</p>')
 }
 function reset(){period='All dates';projectTab='Project listings';group=0;region='Anywhere';sort='Featured';stage='All stages';paid=false;kind='All types';$('query').value=''}
-function go(key){reset();page=key;render();window.scrollTo(0,0);if(isFeed())refresh()}
+function go(key){reset();page=key;render();window.scrollTo(0,0);if(key==='news')checkNews();if(isFeed())refresh()}
 function modal(title,html){$('title').textContent=title;$('panel').innerHTML=html;$('modal').showModal();$('modal').scrollTop=0}
 function closeModal(){$('modal').close()}
 function details(x){
@@ -303,7 +383,7 @@ function form(mode,x={},edit=false){
 }
 function finish(s){persist();closeModal();render();toast(s)}
 function exportData(){
- const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify({...db,feeds:undefined},null,2)],{type:'application/json'}));a.download='Workfern-'+today()+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000)
+ const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify({...db,news:undefined,feeds:undefined},null,2)],{type:'application/json'}));a.download='Workfern-'+today()+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000)
 }
 document.addEventListener('click',e=>{
  const b=e.target.closest('[data-act]')
@@ -315,6 +395,17 @@ document.addEventListener('click',e=>{
  const {act:a,id}=b.dataset
  if(Object.hasOwn(names,a)){closeModal();go(a);return}
  if(a==='clear'){$('query').value='';render();return}
+ if(a==='shelf'||a==='showFeatured'){
+  shelf=id||'Featured';topic='All topics';$('query').value='';render();if(shelf==='Latest')checkNews();return
+ }
+ if(a==='pinStory'){
+  const x=readingPool().find(t=>t.url===id)
+  if(!x)return
+  const was=db.later.some(t=>t.url===id)
+  db.later=was?db.later.filter(t=>t.url!==id):[x,...db.later]
+  persist();render();toast(was?'Removed from Read later':'Added to Read later');return
+ }
+ if(a==='refreshNews')return checkNews(true)
  if(a==='close')return closeModal()
  if(a==='detail')return details(lookup(id))
  if(a==='add')return form('custom')
@@ -334,7 +425,7 @@ document.addEventListener('click',e=>{
  if(a==='reset')reset()
  render()
 })
-document.addEventListener('change',e=>{let v=e.target.value;switch(e.target.id){case 'Region':region=v;break;case 'Sort':sort=v;break;case 'Stage':stage=v;break;case 'Period':period=v;break;case 'Type':kind=v;break;default:return}render()})
+document.addEventListener('change',e=>{let v=e.target.value;switch(e.target.id){case 'Region':region=v;break;case 'Sort':sort=v;break;case 'Stage':stage=v;break;case 'Topic':topic=v;break;case 'Period':period=v;break;case 'Type':kind=v;break;default:return}render()})
 $('query').oninput=render
 document.onkeydown=e=>{if(e.key==='/'&&!$('modal').open&&e.target!==$('query')){e.preventDefault();$('query').focus()}}
 async function refresh(force=false){
@@ -364,7 +455,7 @@ async function refresh(force=false){
  if(force)toast(keys.some(k=>db.feeds[k].error)?'Some sources are unavailable. Showing the last results.':'Feeds checked · '+keys.reduce((n,k)=>n+db.feeds[k].fresh.length,0)+' new listings')
 }
 $('glass').innerHTML=icon('search');$('settings').innerHTML=icon('settings')+' Settings';$('add').innerHTML=icon('add')+' Add platform';$('bell').innerHTML=icon('bell',21)
-function clock(){$('date').textContent=new Date().toLocaleDateString('en-IN',{weekday:'long',day:'numeric',month:'long',timeZone:'Asia/Kolkata'});refresh()}
+function clock(){$('date').textContent=new Date().toLocaleDateString('en-IN',{weekday:'long',day:'numeric',month:'long',timeZone:'Asia/Kolkata'});refresh();if(page==='news')checkNews()}
 render();clock();setInterval(clock,900000)
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)clock()})
 </script></body></html>
